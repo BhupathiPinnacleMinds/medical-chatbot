@@ -1,0 +1,81 @@
+2026-06-11T08:45:19.922Z - AxiosError: Request failed with status code 429
+    at settle (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/settle.js:19:12)
+    at IncomingMessage.handleStreamEnd (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/adapters/http.js:1083:13)
+    at IncomingMessage.emit (node:events:529:35)
+    at endReadableNT (node:internal/streams/readable:1400:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21)
+    at Axios.request (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/Axios.js:46:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///C:/Users/bhupa/WorkSpace/medical-chatbot/server/index.js:109:15
+2026-06-11T08:45:25.218Z - AxiosError: Request failed with status code 429
+    at settle (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/settle.js:19:12)
+    at IncomingMessage.handleStreamEnd (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/adapters/http.js:1083:13)
+    at IncomingMessage.emit (node:events:529:35)
+    at endReadableNT (node:internal/streams/readable:1400:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21)
+    at Axios.request (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/Axios.js:46:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///C:/Users/bhupa/WorkSpace/medical-chatbot/server/index.js:109:15
+2026-06-11T08:45:34.944Z - AxiosError: Request failed with status code 429
+    at settle (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/settle.js:19:12)
+    at IncomingMessage.handleStreamEnd (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/adapters/http.js:1083:13)
+    at IncomingMessage.emit (node:events:529:35)
+    at endReadableNT (node:internal/streams/readable:1400:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21)
+    at Axios.request (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/Axios.js:46:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///C:/Users/bhupa/WorkSpace/medical-chatbot/server/index.js:109:15
+2026-06-11T08:48:24.724Z - AxiosError: Request failed with status code 429
+    at settle (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/settle.js:19:12)
+    at IncomingMessage.handleStreamEnd (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/adapters/http.js:1083:13)
+    at IncomingMessage.emit (node:events:529:35)
+    at endReadableNT (node:internal/streams/readable:1400:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21)
+    at Axios.request (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/Axios.js:46:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///C:/Users/bhupa/WorkSpace/medical-chatbot/server/index.js:109:15
+2026-06-11T08:49:45.007Z - AxiosError: Request failed with status code 429
+    at settle (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/settle.js:19:12)
+    at IncomingMessage.handleStreamEnd (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/adapters/http.js:1083:13)
+    at IncomingMessage.emit (node:events:529:35)
+    at endReadableNT (node:internal/streams/readable:1400:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21)
+    at Axios.request (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/Axios.js:46:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///C:/Users/bhupa/WorkSpace/medical-chatbot/server/index.js:109:15
+2026-06-11T08:54:24.249Z - AxiosError: Request failed with status code 429
+    at settle (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/settle.js:19:12)
+    at IncomingMessage.handleStreamEnd (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/adapters/http.js:1083:13)
+    at IncomingMessage.emit (node:events:529:35)
+    at endReadableNT (node:internal/streams/readable:1400:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21)
+    at Axios.request (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/Axios.js:46:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///C:/Users/bhupa/WorkSpace/medical-chatbot/server/index.js:109:15
+2026-06-11T08:54:33.462Z - AxiosError: Request failed with status code 429
+    at settle (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/settle.js:19:12)
+    at IncomingMessage.handleStreamEnd (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/adapters/http.js:1083:13)
+    at IncomingMessage.emit (node:events:529:35)
+    at endReadableNT (node:internal/streams/readable:1400:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21)
+    at Axios.request (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/Axios.js:46:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///C:/Users/bhupa/WorkSpace/medical-chatbot/server/index.js:109:15
+2026-06-11T08:54:53.523Z - AxiosError: Request failed with status code 429
+    at settle (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/settle.js:19:12)
+    at IncomingMessage.handleStreamEnd (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/adapters/http.js:1083:13)
+    at IncomingMessage.emit (node:events:529:35)
+    at endReadableNT (node:internal/streams/readable:1400:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21)
+    at Axios.request (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/Axios.js:46:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///C:/Users/bhupa/WorkSpace/medical-chatbot/server/index.js:109:15
+2026-06-11T09:12:45.195Z - AxiosError: Request failed with status code 429
+    at settle (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/settle.js:19:12)
+    at IncomingMessage.handleStreamEnd (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/adapters/http.js:1083:13)
+    at IncomingMessage.emit (node:events:529:35)
+    at endReadableNT (node:internal/streams/readable:1400:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21)
+    at Axios.request (file:///C:/Users/bhupa/WorkSpace/medical-chatbot/node_modules/axios/lib/core/Axios.js:46:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///C:/Users/bhupa/WorkSpace/medical-chatbot/server/index.js:109:15

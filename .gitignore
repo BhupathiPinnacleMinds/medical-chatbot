@@ -1,0 +1,6 @@
+.env
+node_modules/
+dist/
+/.vite
+server/request.log
+/.openai_key
