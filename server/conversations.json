@@ -1,0 +1,29 @@
+[
+  {
+    "id": "46a23b0e-3adf-4333-8baa-b60b700bb9d6",
+    "sessionId": "2aaa9276-56b6-44f2-8d8a-bc4f9d2c0875",
+    "question": "location",
+    "timestamp": "2026-07-05T07:30:44.425Z",
+    "booking": false,
+    "locationSearch": true,
+    "serviceSearch": false
+  },
+  {
+    "id": "939b1788-020c-4784-972c-c2f4bb8857d1",
+    "sessionId": "2aaa9276-56b6-44f2-8d8a-bc4f9d2c0875",
+    "question": "general",
+    "timestamp": "2026-07-05T07:30:59.347Z",
+    "booking": false,
+    "locationSearch": false,
+    "serviceSearch": false
+  },
+  {
+    "id": "872ed0bd-0718-4495-ba9b-038f6f2c691d",
+    "sessionId": "2aaa9276-56b6-44f2-8d8a-bc4f9d2c0875",
+    "question": "general",
+    "timestamp": "2026-07-05T07:31:14.493Z",
+    "booking": false,
+    "locationSearch": false,
+    "serviceSearch": false
+  }
+]

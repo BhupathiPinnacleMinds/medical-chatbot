@@ -3,7 +3,7 @@ import dotenv from 'dotenv'
 import fs from 'fs'
 import locations from '../src/locations.js'
 import axios from 'axios'
-import { randomUUID } from 'crypto'
+import { randomUUID, timingSafeEqual } from 'crypto'
 import * as db from './db.js'
 
 dotenv.config()
@@ -25,8 +25,37 @@ try {
 }
 const app = express()
 const PORT = process.env.PORT || 3001
+const adminSessions = new Map()
+const ADMIN_SESSION_MS = 8 * 60 * 60 * 1000
 
-app.use(express.json())
+app.use(express.json({ limit: '32kb' }))
+
+function safeEqual(left, right) {
+  const a = Buffer.from(String(left || ''))
+  const b = Buffer.from(String(right || ''))
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+function adminOnly(req, res, next) {
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
+  const expiresAt = adminSessions.get(token)
+  if (!token || !expiresAt || expiresAt < Date.now()) {
+    if (token) adminSessions.delete(token)
+    return res.status(401).json({ error: 'Staff authentication required' })
+  }
+  next()
+}
+
+app.post('/api/admin/login', (req, res) => {
+  const expectedPassword = process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'demo-access')
+  if (!expectedPassword) return res.status(503).json({ error: 'Staff access is not configured' })
+  if (!safeEqual(req.body?.password, expectedPassword)) {
+    return res.status(401).json({ error: 'Incorrect password' })
+  }
+  const token = randomUUID()
+  adminSessions.set(token, Date.now() + ADMIN_SESSION_MS)
+  res.json({ token, expiresIn: ADMIN_SESSION_MS / 1000 })
+})
 
 // Log all incoming requests for debugging proxy/404 issues
 app.use((req, res, next) => {
@@ -46,11 +75,10 @@ try { db.initDB(); console.log('SQLite DB initialized') } catch (e) { console.wa
 // Additional non-/api status route for quick checks
 app.get('/status', (req, res) => {
   const hasKey = !!process.env.OPENAI_API_KEY
-  console.log('/status requested — hasKey=', hasKey)
-  res.json({ ok: true, fallback: !hasKey, hasKey })
+  res.json({ ok: true, fallback: !hasKey })
 })
 
-app.get('/debug-routes', (req, res) => {
+app.get('/debug-routes', adminOnly, (req, res) => {
   try {
     const routes = []
     app._router.stack.forEach((r) => {
@@ -95,20 +123,37 @@ app.post('/api/chat', async (req, res) => {
   const isBooking = bookingKeywords.some(k => txt.includes(k))
   const isLocation = locationKeywords.some(k => txt.includes(k))
   const isService = serviceKeywords.some(k => txt.includes(k))
+  const eventLabel = isBooking ? 'booking' : isLocation ? 'location' : isService ? 'service' : 'general'
+
+  const emergencyPattern = /\b(chest pain|can'?t breathe|cannot breathe|difficulty breathing|severe bleeding|unconscious|stroke|suicid(?:e|al)|overdose|anaphylaxis)\b/i
+  const symptomPattern = /\b(symptom|diagnos|treatment|medicine|medication|dose|rash|fever|headache|pain|sick|unwell|pregnan)\b/i
+  if (emergencyPattern.test(message)) {
+    return res.json({
+      reply: 'This may be an emergency. Call 000 now or go to the nearest emergency department. Do not wait for a reply from this chat.',
+      sessionId,
+      urgent: true
+    })
+  }
+  if (symptomPattern.test(message)) {
+    return res.json({
+      reply: "I can’t assess symptoms, diagnose conditions or recommend treatment. I can help you request a GP appointment. If the situation feels urgent or life-threatening, call 000.",
+      sessionId
+    })
+  }
   // Append conversation log (store every user question)
   try {
     try {
-      if (db && db.saveConversation) {
-        db.saveConversation({ id: randomUUID(), sessionId, question: String(message), timestamp: new Date().toISOString(), booking: !!isBooking, locationSearch: !!isLocation, serviceSearch: !!isService })
+      if (db.isReady?.() && db.saveConversation) {
+        db.saveConversation({ id: randomUUID(), sessionId, question: eventLabel, timestamp: new Date().toISOString(), booking: !!isBooking, locationSearch: !!isLocation, serviceSearch: !!isService })
       } else {
         const arr = readConvos()
-        arr.push({ id: randomUUID(), sessionId, question: String(message), timestamp: new Date().toISOString(), booking: !!isBooking, locationSearch: !!isLocation, serviceSearch: !!isService })
+        arr.push({ id: randomUUID(), sessionId, question: eventLabel, timestamp: new Date().toISOString(), booking: !!isBooking, locationSearch: !!isLocation, serviceSearch: !!isService })
         writeConvos(arr)
       }
     } catch (e) {
       console.error('conversation DB save failed, falling back to file', e)
       const arr = readConvos()
-      arr.push({ id: randomUUID(), sessionId, question: String(message), timestamp: new Date().toISOString(), booking: !!isBooking, locationSearch: !!isLocation, serviceSearch: !!isService })
+      arr.push({ id: randomUUID(), sessionId, question: eventLabel, timestamp: new Date().toISOString(), booking: !!isBooking, locationSearch: !!isLocation, serviceSearch: !!isService })
       writeConvos(arr)
     }
   } catch (e) {
@@ -120,35 +165,42 @@ app.post('/api/chat', async (req, res) => {
     const t = (text || '').toLowerCase()
     if (t.includes('location') || t.includes('nearest') || t.includes('near') || t.includes('where')) {
       const list = locations.map(l => `${l.name}: ${l.address} (${l.phone})`).join('\n')
-      return `Q1 Medical locations:\n${list}`
+      return `Harbour Health locations:\n${list}`
     }
     if (t.includes('hours') || t.includes('open')) {
       const hrs = locations.map(l => `${l.name}: ${l.hours}`).join('\n')
       return `Opening hours:\n${hrs}`
     }
     if (t.includes('book') || t.includes('appointment')) {
-      const bk = locations.map(l => `${l.name}: ${l.booking || 'booking link not available'}`).join('\n')
-      return `Booking links:\n${bk}`
+      return 'I can help you send an appointment request. Choose “Book appointment” in this chat to get started.'
     }
-    return "I don't have AI access here, but I can still help with locations, opening hours, and booking links. Try asking 'nearest clinic', 'Melton hours', or 'how do I book an appointment'."
+    return "I can help with clinic locations, opening hours, services and appointment requests. Try asking “Where is the Melton clinic?”"
   }
 
   if (!key) {
     const reply = fallbackReply(message)
-    return res.json({ reply, fallback: true })
+    return res.json({ reply, fallback: true, sessionId })
   }
 
   try {
-    const system = `You are Q1 Medical assistant. We have the following locations:\n${locations.map(l => `${l.name} — ${l.address} (${l.phone})`).join('\n')}`
+    const system = `You are the virtual receptionist for Harbour Health Clinic in Victoria, Australia.
+You may answer only administrative questions about clinic locations, opening hours, listed services, contact details and appointment requests.
+Never diagnose, interpret symptoms, recommend medicines, give treatment instructions or claim to be a clinician.
+If asked for medical advice, say you cannot assess health concerns and offer to help arrange a GP appointment.
+If a message suggests immediate danger, tell the user to call Australian emergency services on 000.
+Do not ask for symptoms, Medicare numbers, dates of birth or other sensitive health information.
+Keep replies warm, clear and under 90 words.
+
+Clinic locations:
+${locations.map(l => `${l.name} — ${l.address}; ${l.phone}; ${l.hours}`).join('\n')}`
 
     const payload = {
-      model: 'gpt-3.5-turbo',
+      model: process.env.OPENAI_MODEL || 'gpt-5.4-mini',
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: message }
       ],
-      max_tokens: 500,
-      temperature: 0.2
+      max_completion_tokens: 350
     }
 
     const r = await axios.post('https://api.openai.com/v1/chat/completions', payload, {
@@ -190,19 +242,18 @@ app.post('/api/chat', async (req, res) => {
 // Simple status endpoint to expose whether the server is using the OpenAI key
 app.get('/api/status', (req, res) => {
   const hasKey = !!process.env.OPENAI_API_KEY
-  console.log('/api/status requested — hasKey=', hasKey)
-  res.json({ ok: true, fallback: !hasKey, hasKey })
+  res.json({ ok: true, fallback: !hasKey })
 })
 
 // Return saved booking enquiries
-app.get('/api/bookings', (req, res) => {
+app.get('/api/bookings', adminOnly, (req, res) => {
   try {
     // support pagination: ?page=1&limit=50
     const page = parseInt(String(req.query.page || '1'), 10) || 1
     const limit = parseInt(String(req.query.limit || '50'), 10) || 50
     const clinic = req.query.clinic
     const search = req.query.search
-    if (db && db.listBookings) {
+    if (db.isReady?.() && db.listBookings) {
       const { total, rows } = db.listBookings({ page, limit, clinic, search })
       return res.json({ ok: true, total, bookings: rows })
     }
@@ -221,13 +272,13 @@ app.get('/api/bookings', (req, res) => {
 })
 
 // Update booking status
-app.post('/api/bookings/:id/status', (req, res) => {
+app.post('/api/bookings/:id/status', adminOnly, (req, res) => {
   try {
     const id = req.params.id
     const { status } = req.body || {}
     const allowed = ['New', 'Contacted', 'Booked', 'Closed']
     if (!allowed.includes(status)) return res.status(400).json({ ok: false, error: 'invalid status' })
-    if (db && db.updateBookingStatus) {
+    if (db.isReady?.() && db.updateBookingStatus) {
       const updated = db.updateBookingStatus(id, status)
       if (!updated) return res.status(404).json({ ok: false, error: 'not found' })
       return res.json({ ok: true, booking: updated })
@@ -261,15 +312,15 @@ app.post('/api/booking-enquiry', async (req, res) => {
 
     // Basic validation
     const errors = []
-    if (!clinic) errors.push('clinic is required')
-    if (!fullName) errors.push('fullName is required')
+    if (!clinic || !locations.some(location => location.suburb === clinic)) errors.push('valid clinic is required')
+    if (!fullName || String(fullName).trim().length < 2 || String(fullName).length > 100) errors.push('valid fullName is required')
     if (!phone) errors.push('phone is required')
     if (!email) errors.push('email is required')
     if (!preferredDate) errors.push('preferredDate is required')
 
     // email format
     const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (email && !emailRe.test(String(email).toLowerCase())) errors.push('invalid email')
+    if (email && (!emailRe.test(String(email).toLowerCase()) || String(email).length > 200)) errors.push('invalid email')
 
     // Australian phone validation: allow formats like 0412 345 678, +61412345678, (03) 9123 4567
     function validateAusPhone(p) {
@@ -299,7 +350,7 @@ app.post('/api/booking-enquiry', async (req, res) => {
 
     // Persist booking to DB if available, otherwise file
     try {
-      if (db && db.saveBooking) {
+      if (db.isReady?.() && db.saveBooking) {
         db.saveBooking(enquiry)
       } else {
         const storePath = 'server/bookings.json'
@@ -327,10 +378,10 @@ app.post('/api/booking-enquiry', async (req, res) => {
 
     // -- Conversations & Analytics --
     // Return raw conversation logs (optionally filter by start/end/sessionId)
-    app.get('/api/conversations', (req, res) => {
+    app.get('/api/conversations', adminOnly, (req, res) => {
       try {
         const { start, end, sessionId, limit, page, offset } = req.query || {}
-        if (db && db.listConversations) {
+        if (db.isReady?.() && db.listConversations) {
           const l = parseInt(String(limit || '100'), 10) || 100
           const p = parseInt(String(page || '1'), 10) || 1
           const off = parseInt(String(offset || '0'), 10) || (p-1)*l
@@ -356,10 +407,10 @@ app.post('/api/booking-enquiry', async (req, res) => {
     })
 
     // Export conversations as CSV
-    app.get('/api/conversations.csv', (req, res) => {
+    app.get('/api/conversations.csv', adminOnly, (req, res) => {
       try {
         let arr = []
-        if (db && db.allConversations) arr = db.allConversations()
+        if (db.isReady?.() && db.allConversations) arr = db.allConversations()
         else {
           const storePath = 'server/conversations.json'
           if (fs.existsSync(storePath)) {
@@ -380,9 +431,9 @@ app.post('/api/booking-enquiry', async (req, res) => {
     })
 
     // Analytics summary and top questions
-    app.get('/api/analytics', (req, res) => {
+    app.get('/api/analytics', adminOnly, (req, res) => {
       try {
-        if (db && db.analyticsSummary) return res.json({ ok: true, ...db.analyticsSummary() })
+        if (db.isReady?.() && db.analyticsSummary) return res.json({ ok: true, ...db.analyticsSummary() })
         const storePath = 'server/conversations.json'
         let arr = []
         if (fs.existsSync(storePath)) {
@@ -422,9 +473,9 @@ app.post('/api/booking-enquiry', async (req, res) => {
       return Object.entries(map).map(([k,v]) => ({ date: k, count: v })).sort((a,b)=>a.date.localeCompare(b.date))
     }
 
-    app.get('/api/analytics/daily', (req, res) => {
+    app.get('/api/analytics/daily', adminOnly, (req, res) => {
       try {
-        if (db && db.analyticsDaily) return res.json({ ok: true, data: db.analyticsDaily() })
+        if (db.isReady?.() && db.analyticsDaily) return res.json({ ok: true, data: db.analyticsDaily() })
         const storePath = 'server/conversations.json'
         let arr = []
         if (fs.existsSync(storePath)) {
@@ -435,9 +486,9 @@ app.post('/api/booking-enquiry', async (req, res) => {
       } catch (e) { res.status(500).json({ ok: false }) }
     })
 
-    app.get('/api/analytics/monthly', (req, res) => {
+    app.get('/api/analytics/monthly', adminOnly, (req, res) => {
       try {
-        if (db && db.analyticsMonthly) return res.json({ ok: true, data: db.analyticsMonthly() })
+        if (db.isReady?.() && db.analyticsMonthly) return res.json({ ok: true, data: db.analyticsMonthly() })
         const storePath = 'server/conversations.json'
         let arr = []
         if (fs.existsSync(storePath)) {
@@ -455,9 +506,9 @@ app.post('/api/booking-enquiry', async (req, res) => {
       } catch (e) { res.status(500).json({ ok: false }) }
     })
 
-    app.get('/api/analytics/weekly', (req, res) => {
+    app.get('/api/analytics/weekly', adminOnly, (req, res) => {
       try {
-        if (db && db.analyticsWeekly) return res.json({ ok: true, data: db.analyticsWeekly() })
+        if (db.isReady?.() && db.analyticsWeekly) return res.json({ ok: true, data: db.analyticsWeekly() })
         const storePath = 'server/conversations.json'
         let arr = []
         if (fs.existsSync(storePath)) {

@@ -1,207 +1,164 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import locations from '../locations'
-import avatar from '../assets/chat-avatar.svg'
+import clinic from '../clinicConfig'
 import BookingFlow from './BookingFlow'
 
+const welcomeMessage = {
+  from: 'bot',
+  text: `Hi, I’m ${clinic.shortName}’s virtual receptionist. I can help with appointments, locations, opening hours and services.`,
+  time: new Date().toISOString()
+}
+
 export default function Chatbot() {
-  const [messages, setMessages] = useState([
-    { from: 'bot', text: 'Hi! I can help you find nearby Q1 Medical locations or answer basic questions.', time: new Date().toISOString() }
-  ])
+  const [messages, setMessages] = useState([welcomeMessage])
   const [input, setInput] = useState('')
-  const boxRef = useRef(null)
   const [open, setOpen] = useState(false)
-  const [backendFallback, setBackendFallback] = useState(false)
-  const [typing, setTyping] = useState(false)
-  const [unread, setUnread] = useState(0)
   const [bookingMode, setBookingMode] = useState(false)
-  
+  const [typing, setTyping] = useState(false)
+  const [backendFallback, setBackendFallback] = useState(false)
+  const [consent, setConsent] = useState(() => localStorage.getItem('clinic_chat_consent') === '1')
+  const [sessionId, setSessionId] = useState(() => sessionStorage.getItem('clinic_chat_session') || '')
+  const boxRef = useRef(null)
 
   useEffect(() => {
     boxRef.current?.scrollTo({ top: boxRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages, open])
+  }, [messages, open, bookingMode])
 
   useEffect(() => {
-    // noop: status checks run via separate effect
+    checkStatus()
+    const openChat = (event) => {
+      setOpen(true)
+      if (event.detail?.booking) setBookingMode(true)
+    }
+    window.addEventListener('open-clinic-chat', openChat)
+    return () => window.removeEventListener('open-clinic-chat', openChat)
   }, [])
 
-  // Reusable status check used on mount and when widget opens
   async function checkStatus() {
     try {
-      const r = await fetch('/api/status')
-      const d = await r.json()
-      setBackendFallback(!!d.fallback)
-    } catch (e) {
+      const response = await fetch('/api/status')
+      const data = await response.json()
+      setBackendFallback(Boolean(data.fallback))
+    } catch {
       setBackendFallback(true)
     }
   }
 
-  useEffect(() => {
-    checkStatus()
-  }, [])
-
-  useEffect(() => {
-    if (open) checkStatus()
-  }, [open])
-
-  const [consent, setConsent] = useState(() => localStorage.getItem('q1_consent') === '1')
-  const [sessionId, setSessionId] = useState(() => localStorage.getItem('q1_session') || '')
+  function addBotMessage(text) {
+    setMessages((current) => [...current, { from: 'bot', text, time: new Date().toISOString() }])
+  }
 
   async function sendMessage(text) {
-    if (!text.trim()) return
-    const userMsg = { from: 'user', text, time: new Date().toISOString() }
-    setMessages((m) => [...m, userMsg])
+    const cleanText = text.trim()
+    if (!cleanText || typing) return
+    setMessages((current) => [...current, { from: 'user', text: cleanText, time: new Date().toISOString() }])
     setInput('')
-    setTyping(true)
 
-    // Detect booking intent keywords
-    const bookingKeywords = [/\bbook\b/i, /appointment/i, /see a doctor/i, /schedule/i, /need an appointment/i]
-    if (bookingKeywords.some(rx => rx.test(text))) {
+    if (/\b(book|appointment|schedule|see a doctor)\b/i.test(cleanText)) {
       setBookingMode(true)
-      setTyping(false)
-      setMessages((m) => [...m, { from: 'bot', text: "Okay — I can help you book an appointment. Let's get started.", time: new Date().toISOString() }])
+      addBotMessage('Of course — I’ll help you send an appointment request. Please don’t include medical details.')
       return
     }
 
+    setTyping(true)
     try {
-      const res = await fetch('/api/chat', {
+      const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, sessionId })
+        body: JSON.stringify({ message: cleanText, sessionId })
       })
-      const data = await res.json()
-      const reply = data?.reply || data?.error || "Sorry, I couldn't reach the assistant."
-      // persist sessionId returned by server for consistent analytics
-      if (data && data.sessionId) {
-        try { localStorage.setItem('q1_session', data.sessionId); setSessionId(data.sessionId) } catch (e) {}
+      const data = await response.json()
+      if (data.sessionId) {
+        sessionStorage.setItem('clinic_chat_session', data.sessionId)
+        setSessionId(data.sessionId)
       }
-      setMessages((m) => [...m, { from: 'bot', text: reply, time: new Date().toISOString() }])
-      if (!open) setUnread((u) => u + 1)
-    } catch (err) {
-      setMessages((m) => [...m, { from: 'bot', text: "Network error — please try again later.", time: new Date().toISOString() }])
-      if (!open) setUnread((u) => u + 1)
+      setBackendFallback(Boolean(data.fallback))
+      addBotMessage(data.reply || 'Sorry, I could not answer that. Please call the clinic.')
+    } catch {
+      addBotMessage(`I can’t connect right now. Please call us on ${clinic.phone}. If this is an emergency, call 000.`)
     } finally {
       setTyping(false)
     }
   }
 
-  function handleMockResponse(text) {
-    const t = text.toLowerCase()
-    if (t.includes('location') || t.includes('near') || t.includes('where')) {
-      const reply = `We have ${locations.length} Q1 Medical locations in Victoria. Example: ${locations[0].name} — ${locations[0].address}`
-      setMessages((m) => [...m, { from: 'bot', text: reply }])
-      return
-    }
-    if (t.includes('hours') || t.includes('open')) {
-      const reply = locations.map((l) => `${l.name}: ${l.hours}`).join('\n')
-      setMessages((m) => [...m, { from: 'bot', text: reply }])
-      return
-    }
-    if (t.includes('hello') || t.includes('hi')) {
-      setMessages((m) => [...m, { from: 'bot', text: 'Hello! How can I assist you today?' }])
-      return
-    }
-    setMessages((m) => [...m, { from: 'bot', text: "Thanks — I've logged your question. A representative will follow up." }])
-  }
-
-  function onSubmit(e) {
-    e.preventDefault()
-    sendMessage(input)
-  }
-
   return (
-    <div className={`chatbot-floating ${open ? 'open' : ''}`} aria-live="polite">
+    <div className={`chatbot-floating ${open ? 'open' : ''}`} id="chat" aria-live="polite">
       {!open && (
-        <button className="chat-toggle" onClick={() => { setOpen(true); setUnread(0) }} aria-label="Open chat">
-          <img src={avatar} alt="chat" className="chat-avatar" />
-          <div className="chat-label">Chat</div>
-          {unread > 0 && <div className="chat-unread">{unread}</div>}
+        <button className="chat-toggle" onClick={() => setOpen(true)} aria-label="Open clinic assistant">
+          <span className="chat-bubble-icon">✦</span>
+          <span><strong>Need help?</strong><small>Chat with us</small></span>
         </button>
       )}
 
       {open && (
-        <div className="chat-panel">
-          <div className="chat-top">
-            <div className="chat-top-left">
-              <img src={avatar} alt="Q1" className="chat-avatar-sm" />
-              <div>
-                <div className="chat-title">Q1 Medical</div>
-                <div className="chat-sub">How can we help? Ask about locations, hours, bookings.</div>
-                {backendFallback && <div className="chat-fallback">Assistant offline — using local fallback</div>}
-              </div>
+        <div className="chat-panel" role="dialog" aria-label="Clinic virtual receptionist">
+          <header className="chat-top">
+            <div className="chat-identity">
+              <span className="chat-logo">H</span>
+              <div><strong>{clinic.shortName}</strong><small><i className={backendFallback ? 'offline' : ''} /> Virtual receptionist</small></div>
             </div>
-            <div style={{display:'flex',alignItems:'center',gap:8}}>
-              <div className={`status-dot ${backendFallback ? 'offline' : 'online'}`} title={backendFallback ? 'Offline (using local fallback)' : 'Connected'}></div>
-              <button className="chat-close" onClick={() => setOpen(false)} aria-label="Close chat">✕</button>
-            </div>
-          </div>
+            <button className="chat-close" onClick={() => setOpen(false)} aria-label="Close chat">×</button>
+          </header>
+
+          <div className="chat-safety">For emergencies, call <strong>000</strong>. This chat does not provide medical advice.</div>
 
           <div className="chat-box" ref={boxRef}>
-            {/* Quick action buttons shown under the welcome message */}
-            {messages.length > 0 && messages[0].from === 'bot' && (
-              <div className="chat-quick-actions">
-                <button onClick={() => { try { window.selectClinic('') } catch(e){}; sendMessage('Find a clinic near me') }} className="quick-btn">Find a Clinic</button>
-                <button onClick={() => { setBookingMode(true); setMessages(m => [...m, { from: 'bot', text: "Okay — I can help you book an appointment. Let's get started.", time: new Date().toISOString() }]) }} className="quick-btn">Book Appointment</button>
-                <button onClick={() => sendMessage('What services do you offer?')} className="quick-btn">Services</button>
-                <button onClick={() => sendMessage('What are your opening hours?')} className="quick-btn">Opening Hours</button>
-                <button onClick={() => sendMessage('How can I contact you?')} className="quick-btn">Contact Us</button>
-              </div>
-            )}
-            {messages.map((m, i) => (
-              <div key={i} className={`msg ${m.from}`}>
-                {m.from === 'bot' && <img src={avatar} alt="bot" className="msg-avatar" />}
+            {messages.map((message, index) => (
+              <div className={`msg ${message.from}`} key={`${message.time}-${index}`}>
                 <div className="msg-text">
-                  {m.text.split('\n').map((line, idx) => <div key={idx}>{line}</div>)}
-                  <div className="msg-time">{new Date(m.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</div>
+                  {message.text.split('\n').map((line, lineIndex) => <div key={lineIndex}>{line}</div>)}
+                  <time>{new Date(message.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>
               </div>
             ))}
 
-            {typing && !backendFallback && (
-                <div className="msg bot" aria-live="polite">
-                  <img src={avatar} alt="bot" className="msg-avatar" />
-                  <div className="msg-text typing">
-                    <div className="typing-label">Q1 Medical is typing...</div>
-                    <div className="typing-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-                  </div>
-                </div>
+            {messages.length === 1 && (
+              <div className="chat-quick-actions">
+                <button onClick={() => setBookingMode(true)}>Book appointment</button>
+                <button onClick={() => { window.selectClinic?.(''); sendMessage('Where are your clinics?') }}>Find a clinic</button>
+                <button onClick={() => sendMessage('What are your opening hours?')}>Opening hours</button>
+                <button onClick={() => sendMessage('What services do you offer?')}>Services</button>
+              </div>
             )}
+
+            {typing && <div className="msg bot"><div className="typing-dots"><span /><span /><span /></div></div>}
           </div>
 
-          {bookingMode && (
-            <div style={{borderTop:'1px solid rgba(15,23,42,0.04)'}}>
-              <BookingFlow onComplete={(enq) => {
+          {bookingMode ? (
+            <BookingFlow
+              locations={locations}
+              onComplete={(enquiry) => {
                 setBookingMode(false)
-                setMessages(m => [...m, { from: 'bot', text: `Thanks — your booking enquiry for ${enq.clinic} has been sent. We'll be in touch.`, time: new Date().toISOString() }])
-              }} onCancel={() => setBookingMode(false)} />
-            </div>
+                addBotMessage(`Thanks, ${enquiry.fullName.split(' ')[0]}. Your request for ${enquiry.clinic} has been received. The clinic will contact you to confirm a time.`)
+              }}
+              onCancel={() => setBookingMode(false)}
+            />
+          ) : (
+            <form className="chat-form" onSubmit={(event) => { event.preventDefault(); sendMessage(input) }}>
+              <input value={input} onChange={(event) => setInput(event.target.value)}
+                placeholder="Ask about bookings, hours or services…" aria-label="Message" maxLength="500" />
+              <button type="submit" aria-label="Send message">→</button>
+            </form>
           )}
 
-          <form className="chat-form" onSubmit={onSubmit}>
-            <input
-              placeholder="Type a message, e.g. 'Nearest Melton hours'"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-            />
-            <button type="submit">Send</button>
-          </form>
+          <div className="chat-privacy">Please don’t share symptoms, Medicare details or other sensitive health information.</div>
         </div>
       )}
 
-      {/* Consent / onboarding modal */}
       {open && !consent && (
         <div className="chat-consent">
           <div className="chat-consent-card">
-            <h3>Welcome to Q1 Medical chat</h3>
-            <p>By using this chat you consent to sending messages to our assistant. Do not share personal health identifiers here.</p>
+            <span className="consent-icon">✓</span>
+            <h3>Before we get started</h3>
+            <p>This assistant helps with clinic information and appointment requests. It cannot diagnose conditions or give medical advice.</p>
+            <p>Do not enter symptoms or sensitive health information. For emergencies, call 000.</p>
             <div className="chat-consent-actions">
-              <button onClick={() => { localStorage.setItem('q1_consent', '1'); setConsent(true) }}>I Agree</button>
-              <button onClick={() => { setOpen(false) }}>Close</button>
+              <button className="secondary-button" onClick={() => setOpen(false)}>Not now</button>
+              <button onClick={() => { localStorage.setItem('clinic_chat_consent', '1'); setConsent(true) }}>Continue</button>
             </div>
           </div>
         </div>
       )}
-
-      {/* API key UI removed — server auto-loads .env or .openai_key files */}
     </div>
   )
 }

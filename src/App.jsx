@@ -1,131 +1,139 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import locations from './locations'
-import Logo from './assets/q1-logo.svg'
-import './styles.css'
+import clinic from './clinicConfig'
 import AdminDashboard from './admin/AdminDashboard'
+import './styles.css'
 
 export default function App() {
   const [showAdmin, setShowAdmin] = useState(false)
   const [search, setSearch] = useState('')
-  const itemRefs = React.useRef({})
+  const itemRefs = useRef({})
 
-  // scroll to a clinic matching `q` (name or address). If q is empty, scroll to top of locations.
-  function selectClinic(q) {
-    const query = String(q || '').trim().toLowerCase()
-    const nodes = itemRefs.current || {}
-    let match = null
-    if (!query) {
-      // pick first
-      match = Object.keys(nodes)[0]
-    } else {
-      for (const key of Object.keys(nodes)) {
-        const el = nodes[key]
-        if (!el) continue
-        const name = (el.dataset.name || '').toLowerCase()
-        const addr = (el.dataset.address || '').toLowerCase()
-        if (name.includes(query) || addr.includes(query)) { match = key; break }
-      }
-    }
-    if (match && nodes[match]) {
-      const el = nodes[match]
-      try {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        el.classList.add('highlight')
-        el.setAttribute('tabindex', '-1')
-        el.focus()
-        setTimeout(() => { el.classList.remove('highlight') }, 2600)
-      } catch (e) {
-        console.error('selectClinic failed', e)
-      }
-    } else if (!query) {
-      // fallback: scroll to locations section
-      const sec = document.getElementById('locations')
-      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  function selectClinic(value = '') {
+    const query = value.trim().toLowerCase()
+    const match = locations.find((location) =>
+      !query || `${location.name} ${location.address}`.toLowerCase().includes(query)
+    )
+    const element = match && itemRefs.current[match.name]
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      element.classList.add('highlight')
+      element.focus()
+      window.setTimeout(() => element.classList.remove('highlight'), 2200)
     }
   }
 
-  // make globally callable for other components (chatbot)
-  useEffect(() => { window.selectClinic = selectClinic; return () => { try { delete window.selectClinic } catch (e) {} } }, [])
+  useEffect(() => {
+    window.selectClinic = selectClinic
+    return () => { delete window.selectClinic }
+  }, [])
+
+  function startBooking(event) {
+    event?.preventDefault()
+    window.dispatchEvent(new CustomEvent('open-clinic-chat', { detail: { booking: true } }))
+  }
+
   return (
-    <div className="app">
+    <div className="site-shell">
       <header className="site-header">
-        <div className="site-brand">
-          <img src={Logo} alt="Q1 Medical" className="site-logo" />
-          <div>
-            <h1>Q1 Medical</h1>
-            <div className="site-sub">Where family care meets convenience</div>
-          </div>
-        </div>
-        <nav className="site-nav">
-          <a href="#locations">Locations</a>
+        <a className="brand" href="#" aria-label={`${clinic.name} home`}>
+          <span className="brand-mark" aria-hidden="true">H</span>
+          <span><strong>{clinic.shortName}</strong><small>{clinic.tagline}</small></span>
+        </a>
+        <nav className="site-nav" aria-label="Main navigation">
           <a href="#services">Services</a>
-          <a href="#contact">Contact</a>
-          <a href="#admin" onClick={(e)=>{e.preventDefault(); setShowAdmin(true)}}>Admin</a>
+          <a href="#locations">Locations</a>
+          <a href={`tel:${clinic.phone.replace(/\s/g, '')}`}>Call us</a>
+          <button className="nav-book" onClick={startBooking}>Book online</button>
         </nav>
       </header>
 
-      <main className="home">
+      <main>
         <section className="hero">
-          <div className="hero-left">
-            <h2>Your local GP clinics across Victoria</h2>
-            <p className="hero-lead">Same-day appointments, in-person or telehealth. Trusted clinicians and friendly care close to you.</p>
-            <p className="hero-actions"><a className="btn" href="#locations">View Locations</a> <a className="btn ghost" href="#services">Our Services</a></p>
-          </div>
-          <div className="hero-right">
-            <div className="map-card">
-              <div style={{textAlign:'center'}}>
-                <strong>Q1 Medical — Melbourne Network</strong>
-                <div style={{fontSize:13,color:'#6b7280',marginTop:6}}>Same-day appointments across multiple clinics</div>
-              </div>
+          <div className="hero-copy">
+            <div className="eyebrow"><span /> Welcoming new patients</div>
+            <h1>Care that fits around <em>your life.</em></h1>
+            <p>Friendly local GPs, convenient appointments and helpful support across {clinic.region}.</p>
+            <div className="hero-actions">
+              <button className="primary-button" onClick={startBooking}>Book an appointment <span>→</span></button>
+              <a className="text-link" href="#locations">Find your nearest clinic</a>
+            </div>
+            <div className="trust-row">
+              <div><strong>Same-week</strong><span>appointments</span></div>
+              <div><strong>3 local</strong><span>clinics</span></div>
+              <div><strong>In-person</strong><span>& telehealth</span></div>
             </div>
           </div>
+
+          <div className="hero-card" aria-label="Clinic appointment preview">
+            <div className="hero-card-top"><span className="pulse-dot" /> Appointments available</div>
+            <div className="calendar-art">
+              <div className="calendar-date"><small>JUL</small><strong>08</strong></div>
+              <div><strong>Next available</strong><p>Tuesday · Melton clinic</p></div>
+            </div>
+            <button onClick={startBooking}>Find a time that suits you</button>
+            <p className="card-note">Need urgent medical help? Call 000.</p>
+          </div>
         </section>
 
-        <section id="services" className="services">
-          <h3>Common Care Areas</h3>
+        <section className="assurance-strip" aria-label="Clinic benefits">
+          <span>✓ Experienced local doctors</span>
+          <span>✓ Simple online enquiries</span>
+          <span>✓ Your privacy matters</span>
+        </section>
+
+        <section id="services" className="content-section">
+          <div className="section-heading">
+            <div><span className="kicker">HOW WE CAN HELP</span><h2>Everyday care, close to home</h2></div>
+            <p>From routine check-ups to ongoing health support, our team is here to help.</p>
+          </div>
           <div className="services-grid">
-            <div className="svc"><div className="svc-icon">🩺</div><div className="svc-content">General Health</div></div>
-            <div className="svc"><div className="svc-icon">💬</div><div className="svc-content">Mental Health</div></div>
-            <div className="svc"><div className="svc-icon">🚻</div><div className="svc-content">Women's & Men's Health</div></div>
-            <div className="svc"><div className="svc-icon">💉</div><div className="svc-content">Vaccinations</div></div>
-            <div className="svc"><div className="svc-icon">📋</div><div className="svc-content">Chronic Care</div></div>
-            <div className="svc"><div className="svc-icon">🔒</div><div className="svc-content">Sexual Health</div></div>
+            {clinic.services.map((service) => (
+              <article className="service-card" key={service.name}>
+                <span className="service-icon" aria-hidden="true">{service.icon}</span>
+                <h3>{service.name}</h3>
+                <p>{service.detail}</p>
+              </article>
+            ))}
           </div>
         </section>
 
-        <section id="locations" className="locations-panel">
-          <h3>Locations</h3>
-          <div style={{display:'flex',gap:8,alignItems:'center',marginBottom:10}}>
-            <input placeholder="Search clinics by name or suburb" value={search} onChange={e=>setSearch(e.target.value)} style={{flex:1,padding:10,borderRadius:10,border:'1px solid rgba(11,35,70,0.06)'}} />
-            <button className="btn" onClick={() => selectClinic(search)}>Find</button>
+        <section id="locations" className="content-section locations-section">
+          <div className="section-heading">
+            <div><span className="kicker">OUR CLINICS</span><h2>Find care near you</h2></div>
+            <div className="clinic-search">
+              <input aria-label="Search clinics" placeholder="Enter a suburb" value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => event.key === 'Enter' && selectClinic(search)} />
+              <button onClick={() => selectClinic(search)}>Search</button>
+            </div>
           </div>
-          <ul className="locations">
-            {locations.map((l) => (
-              <li
-                key={l.name}
-                className="location-item"
-                ref={el => { if (el) itemRefs.current[l.name] = el }}
-                data-name={l.name}
-                data-address={l.address}
-                onClick={(e)=>{ const el = itemRefs.current[l.name]; if (el) { el.classList.add('highlight'); setTimeout(()=>el.classList.remove('highlight'),2600); el.focus() } }}
-              >
-                <div className="location-head">
-                  <strong>{l.name}</strong>
-                  <a className="book-link" href={l.booking} target="_blank" rel="noreferrer">Book</a>
+          <div className="locations-grid">
+            {locations.map((location, index) => (
+              <article className="location-card" key={location.name} tabIndex="-1"
+                ref={(element) => { if (element) itemRefs.current[location.name] = element }}>
+                <div className="location-number">0{index + 1}</div>
+                <div>
+                  <span className="open-label">Open today</span>
+                  <h3>{location.suburb}</h3>
+                  <p>{location.address}</p>
+                  <p>{location.hours}</p>
+                  <a href={`tel:${location.phone.replace(/\s/g, '')}`}>{location.phone}</a>
                 </div>
-                <div className="location-address">{l.address}</div>
-                <div className="location-phone">{l.phone}</div>
-                <div className="location-hours">{l.hours}</div>
-              </li>
+                <button aria-label={`Book at ${location.suburb}`} onClick={startBooking}>→</button>
+              </article>
             ))}
-          </ul>
+          </div>
         </section>
-        {showAdmin && (
-          <section id="admin" style={{marginTop:18}}>
-            <AdminDashboard />
-          </section>
-        )}
+
+        {showAdmin && <section id="admin" className="content-section admin-section"><AdminDashboard /></section>}
       </main>
+
+      <footer>
+        <div className="brand footer-brand"><span className="brand-mark">H</span><strong>{clinic.name}</strong></div>
+        <p>This assistant provides clinic information and booking support only. It does not provide medical advice or diagnosis.</p>
+        <button onClick={() => setShowAdmin((visible) => !visible)}>{showAdmin ? 'Close staff portal' : 'Staff portal'}</button>
+      </footer>
     </div>
   )
 }

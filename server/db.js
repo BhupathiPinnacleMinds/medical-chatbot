@@ -5,6 +5,10 @@ import { randomUUID } from 'crypto'
 const DB_PATH = 'server/data.db'
 let db
 
+export function isReady() {
+  return Boolean(db)
+}
+
 export function initDB() {
   const needInit = !fs.existsSync(DB_PATH)
   db = new Database(DB_PATH)
@@ -137,4 +141,3 @@ export function analyticsMonthly() {
   const rows = db.prepare("SELECT substr(timestamp,1,7) as period, count(*) as c FROM conversations GROUP BY period ORDER BY period").all()
   return rows.map(r=>({period:r.period,count:r.c}))
 }
-*** End Patch
