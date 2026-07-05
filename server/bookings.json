@@ -1,0 +1,26 @@
+[
+  {
+    "clinic": "Melton",
+    "fullName": "da",
+    "phone": "0412456458",
+    "email": "bhupathi@gmail.com",
+    "preferredDate": "2026-06-15",
+    "createdAt": "2026-06-12T00:52:59.558Z"
+  },
+  {
+    "clinic": "Braybrook",
+    "fullName": "bhup",
+    "phone": "0414303341",
+    "email": "bhupa@gmail.com",
+    "preferredDate": "2026-06-15",
+    "createdAt": "2026-06-12T00:59:05.016Z"
+  },
+  {
+    "clinic": "Hoppers Crossing",
+    "fullName": "fdsfa",
+    "phone": "0414303343",
+    "email": "bhupa@gmail.com",
+    "preferredDate": "2026-06-15",
+    "createdAt": "2026-06-12T01:16:45.300Z"
+  }
+]

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import locations from '../locations'
 import avatar from '../assets/chat-avatar.svg'
+import BookingFlow from './BookingFlow'
 
 export default function Chatbot() {
   const [messages, setMessages] = useState([
@@ -12,6 +13,7 @@ export default function Chatbot() {
   const [backendFallback, setBackendFallback] = useState(false)
   const [typing, setTyping] = useState(false)
   const [unread, setUnread] = useState(0)
+  const [bookingMode, setBookingMode] = useState(false)
   
 
   useEffect(() => {
@@ -42,6 +44,7 @@ export default function Chatbot() {
   }, [open])
 
   const [consent, setConsent] = useState(() => localStorage.getItem('q1_consent') === '1')
+  const [sessionId, setSessionId] = useState(() => localStorage.getItem('q1_session') || '')
 
   async function sendMessage(text) {
     if (!text.trim()) return
@@ -50,14 +53,27 @@ export default function Chatbot() {
     setInput('')
     setTyping(true)
 
+    // Detect booking intent keywords
+    const bookingKeywords = [/\bbook\b/i, /appointment/i, /see a doctor/i, /schedule/i, /need an appointment/i]
+    if (bookingKeywords.some(rx => rx.test(text))) {
+      setBookingMode(true)
+      setTyping(false)
+      setMessages((m) => [...m, { from: 'bot', text: "Okay — I can help you book an appointment. Let's get started.", time: new Date().toISOString() }])
+      return
+    }
+
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text })
+        body: JSON.stringify({ message: text, sessionId })
       })
       const data = await res.json()
       const reply = data?.reply || data?.error || "Sorry, I couldn't reach the assistant."
+      // persist sessionId returned by server for consistent analytics
+      if (data && data.sessionId) {
+        try { localStorage.setItem('q1_session', data.sessionId); setSessionId(data.sessionId) } catch (e) {}
+      }
       setMessages((m) => [...m, { from: 'bot', text: reply, time: new Date().toISOString() }])
       if (!open) setUnread((u) => u + 1)
     } catch (err) {
@@ -120,6 +136,16 @@ export default function Chatbot() {
           </div>
 
           <div className="chat-box" ref={boxRef}>
+            {/* Quick action buttons shown under the welcome message */}
+            {messages.length > 0 && messages[0].from === 'bot' && (
+              <div className="chat-quick-actions">
+                <button onClick={() => { try { window.selectClinic('') } catch(e){}; sendMessage('Find a clinic near me') }} className="quick-btn">Find a Clinic</button>
+                <button onClick={() => { setBookingMode(true); setMessages(m => [...m, { from: 'bot', text: "Okay — I can help you book an appointment. Let's get started.", time: new Date().toISOString() }]) }} className="quick-btn">Book Appointment</button>
+                <button onClick={() => sendMessage('What services do you offer?')} className="quick-btn">Services</button>
+                <button onClick={() => sendMessage('What are your opening hours?')} className="quick-btn">Opening Hours</button>
+                <button onClick={() => sendMessage('How can I contact you?')} className="quick-btn">Contact Us</button>
+              </div>
+            )}
             {messages.map((m, i) => (
               <div key={i} className={`msg ${m.from}`}>
                 {m.from === 'bot' && <img src={avatar} alt="bot" className="msg-avatar" />}
@@ -130,15 +156,25 @@ export default function Chatbot() {
               </div>
             ))}
 
-            {typing && (
-              <div className="msg bot">
-                <img src={avatar} alt="bot" className="msg-avatar" />
-                <div className="msg-text typing">
-                  <span></span><span></span><span></span>
+            {typing && !backendFallback && (
+                <div className="msg bot" aria-live="polite">
+                  <img src={avatar} alt="bot" className="msg-avatar" />
+                  <div className="msg-text typing">
+                    <div className="typing-label">Q1 Medical is typing...</div>
+                    <div className="typing-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                  </div>
                 </div>
-              </div>
             )}
           </div>
+
+          {bookingMode && (
+            <div style={{borderTop:'1px solid rgba(15,23,42,0.04)'}}>
+              <BookingFlow onComplete={(enq) => {
+                setBookingMode(false)
+                setMessages(m => [...m, { from: 'bot', text: `Thanks — your booking enquiry for ${enq.clinic} has been sent. We'll be in touch.`, time: new Date().toISOString() }])
+              }} onCancel={() => setBookingMode(false)} />
+            </div>
+          )}
 
           <form className="chat-form" onSubmit={onSubmit}>
             <input
